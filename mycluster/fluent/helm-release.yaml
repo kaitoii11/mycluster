@@ -9,8 +9,8 @@ spec:
   chart:
     spec:
       # renovate: registryUrl=https://fluent.github.io/helm-charts
-      chart: fluentbit
-      version: v3.1.6
+      chart: fluent-bit
+      version: 0.47.7
       sourceRef:
         kind: HelmRepository
         name: fluentbit
