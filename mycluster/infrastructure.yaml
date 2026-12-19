@@ -1,0 +1,45 @@
+---
+# 1st stage: HelmReleases (they install the CRDs, e.g. ServiceMonitor, IPAddressPool).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: controllers
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  retryInterval: 2m0s
+  timeout: 15m0s
+  path: ./mycluster/controllers
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  # Only wait for the releases that register CRDs used in "configs",
+  # so one broken chart elsewhere does not hold everything back.
+  healthChecks:
+  - apiVersion: helm.toolkit.fluxcd.io/v2
+    kind: HelmRelease
+    name: prometheus
+    namespace: prometheus-system
+  - apiVersion: helm.toolkit.fluxcd.io/v2
+    kind: HelmRelease
+    name: metallb
+    namespace: metallb-system
+---
+# 2nd stage: custom resources that need those CRDs, and the apps.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: configs
+  namespace: flux-system
+spec:
+  dependsOn:
+  - name: controllers
+  interval: 10m0s
+  retryInterval: 2m0s
+  timeout: 5m0s
+  path: ./mycluster/configs
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system

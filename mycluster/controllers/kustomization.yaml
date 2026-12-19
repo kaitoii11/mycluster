@@ -1,0 +1,38 @@
+---
+# HelmReleases and their namespaces. Applied by the Flux Kustomization
+# "controllers" (see ../infrastructure.yaml). Nothing here may use a CRD
+# that one of these charts installs; put such resources in ../configs.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+#- ../adguard
+- ../cert-manager
+- ../flagger
+- ../fluent
+- ../metallb
+- ../metrics-server
+- ../node-feature-discovery
+- ../longhorn
+- ../prometheus
+- ../traefik
+patches:
+# These charts create a ServiceMonitor themselves, so install them after
+# kube-prometheus-stack has registered the monitoring.coreos.com CRDs.
+- target:
+    kind: HelmRelease
+    name: fluentbit
+  patch: |-
+    - op: add
+      path: /spec/dependsOn
+      value:
+      - name: prometheus
+        namespace: prometheus-system
+- target:
+    kind: HelmRelease
+    name: metallb
+  patch: |-
+    - op: add
+      path: /spec/dependsOn
+      value:
+      - name: prometheus
+        namespace: prometheus-system
