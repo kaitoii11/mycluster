@@ -20,5 +20,9 @@ spec:
   releaseName: metallb
   values:
     prometheus:
+      # Required by the chart when serviceMonitor is enabled (RBAC for Prometheus to scrape metallb-system).
+      # Prometheus from the kube-prometheus-stack HelmRelease "prometheus" in prometheus-system.
+      serviceAccount: prometheus-kube-prometheus-prometheus
+      namespace: prometheus-system
       serviceMonitor:
         enabled: true
