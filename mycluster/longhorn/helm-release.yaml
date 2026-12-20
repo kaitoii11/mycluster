@@ -12,7 +12,7 @@ spec:
       # Do not merge Renovate's 1.13 update until the cluster is reinstalled on a newer Kubernetes.
       # renovate: registryUrl=https://charts.longhorn.io
       chart: longhorn
-      version: 1.6.1
+      version: 1.13.1
       sourceRef:
         kind: HelmRepository
         name: longhorn
