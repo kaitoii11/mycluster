@@ -9,7 +9,7 @@ spec:
   chart:
     spec:
       chart: metallb
-      version: v0.13.12
+      version: 0.16.2
       sourceRef:
         kind: HelmRepository
         name: metallb
@@ -19,6 +19,14 @@ spec:
   targetNamespace: metallb-system
   releaseName: metallb
   values:
+    # This cluster only uses L2 (IPAddressPool + L2Advertisement), so no BGP backend.
+    # Since 0.16 the chart deploys frr-k8s by default; keep it off.
+    frrk8s:
+      enabled: false
     prometheus:
+      # Required by the chart when serviceMonitor is enabled (RBAC for Prometheus to scrape metallb-system).
+      # Prometheus from the kube-prometheus-stack HelmRelease "prometheus" in prometheus-system.
+      serviceAccount: prometheus-kube-prometheus-prometheus
+      namespace: prometheus-system
       serviceMonitor:
         enabled: true
