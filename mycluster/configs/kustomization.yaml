@@ -1,0 +1,11 @@
+---
+# Resources that need CRDs installed by the HelmReleases in ../controllers
+# (metallb.io, monitoring.coreos.com). Applied by the Flux Kustomization
+# "configs", which waits for "controllers" (see ../infrastructure.yaml).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- metallb
+- longhorn
+- prometheus
+- ../myapp

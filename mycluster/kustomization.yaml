@@ -1,16 +1,9 @@
 ---
+# Applied by the Flux Kustomization "flux-system" (path ./mycluster).
+# Everything else is split into two Flux Kustomizations in infrastructure.yaml:
+#   controllers (HelmReleases)  ->  configs (resources that need their CRDs, apps)
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-#- adguard
-- cert-manager
-- flagger
-- fluent
 - flux-system
-- metallb
-- metrics-server
-- myapp
-- node-feature-discovery
-- longhorn
-- prometheus
-- traefik
+- infrastructure.yaml
