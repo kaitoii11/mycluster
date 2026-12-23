@@ -1,0 +1,79 @@
+---
+# Authentik（自宅の IdP。kids-bookshelf と family-visit-log のログインに使う）。
+# 公開は tailnet だけ（https://auth.<tailnet>.ts.net、ingress.yaml）。Redis は 2025.10 から不要。
+#
+# 先に手で作る Secret（Git には入れない）:
+#   kubectl create namespace authentik
+#   kubectl -n authentik create secret generic authentik-secret \
+#     --from-literal=secret-key="$(openssl rand -base64 60 | tr -d '\n')" \
+#     --from-literal=base-url=https://auth.<tailnet>.ts.net
+# DB のパスワードは CNPG が作る Secret authentik-db-app から読む。
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: authentik
+  namespace: authentik
+spec:
+  interval: 1h
+  chart:
+    spec:
+      # renovate: registryUrl=https://charts.goauthentik.io
+      chart: authentik
+      version: 2026.11.0
+      sourceRef:
+        kind: HelmRepository
+        name: authentik
+        namespace: flux-system
+  # DB（database.yaml）が立ち上がるまで数分かかるので、待ち時間と再試行を長めにする
+  install:
+    timeout: 15m
+    remediation:
+      retries: 3
+  upgrade:
+    timeout: 15m
+    remediation:
+      retries: 3
+  targetNamespace: authentik
+  releaseName: authentik
+  values:
+    authentik:
+      error_reporting:
+        enabled: false
+      postgresql:
+        host: authentik-db-rw.authentik.svc
+        name: authentik
+        user: authentik
+    global:
+      env:
+      - name: AUTHENTIK_SECRET_KEY
+        valueFrom:
+          secretKeyRef:
+            name: authentik-secret
+            key: secret-key
+      # 2026.11 から、自動のインストールでは base URL が必須
+      - name: AUTHENTIK_WEB__BASE_URL
+        valueFrom:
+          secretKeyRef:
+            name: authentik-secret
+            key: base-url
+      - name: AUTHENTIK_POSTGRESQL__PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: authentik-db-app
+            key: password
+    postgresql:
+      enabled: false
+    server:
+      resources:
+        requests:
+          cpu: 100m
+          memory: 512Mi
+        limits:
+          memory: 1Gi
+    worker:
+      resources:
+        requests:
+          cpu: 100m
+          memory: 512Mi
+        limits:
+          memory: 1Gi

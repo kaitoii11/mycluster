@@ -1,0 +1,26 @@
+---
+# VolumeSnapshot の CRD と snapshot-controller（kubeadm には入っていない）。
+# Longhorn の VolumeSnapshotClass（../apps/platform）と、kids-bookshelf の DB の日次スナップショットが使う。
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: snapshot-controller
+  namespace: snapshot-controller
+spec:
+  interval: 1h
+  chart:
+    spec:
+      # renovate: registryUrl=https://piraeus.io/helm-charts/
+      chart: snapshot-controller
+      version: 5.4.1
+      sourceRef:
+        kind: HelmRepository
+        name: piraeus
+        namespace: flux-system
+  install:
+    createNamespace: true
+    crds: CreateReplace
+  upgrade:
+    crds: CreateReplace
+  targetNamespace: snapshot-controller
+  releaseName: snapshot-controller

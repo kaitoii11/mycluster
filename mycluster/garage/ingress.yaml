@@ -1,0 +1,22 @@
+---
+# S3 API を tailnet にだけ出す（https://photos.<tailnet>.ts.net）。
+# 写真の署名付き URL はスマホのブラウザから直接開くので、tailnet から届く名前が要る（family-visit-log の ADR-0030）。
+# クラスタ内の API からも同じ名前で届くように、クラスタ内の通信をこの Ingress のプロキシ経由にする注釈を付ける
+# （../platform の DNSConfig と CoreDNS の ts.net のスタブが前提）。
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: garage-s3
+  namespace: garage
+  annotations:
+    tailscale.com/experimental-forward-cluster-traffic-via-ingress: "true"
+spec:
+  ingressClassName: tailscale
+  defaultBackend:
+    service:
+      name: garage
+      port:
+        number: 3900
+  tls:
+  - hosts:
+    - photos

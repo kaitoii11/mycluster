@@ -1,0 +1,8 @@
+---
+# 自宅のアプリと、その土台のうち CRD が要るもの。Applied by the Flux Kustomization "apps"
+# （../infrastructure.yaml）。"controllers" の後に適用する（CNPG・Tailscale・snapshot-controller の CRD が要る）。
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- ../platform
+- ../authentik

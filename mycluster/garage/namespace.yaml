@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: garage
+  annotations:
+    # 写真が入る。Git から消しても namespace ごと消えないようにする
+    kustomize.toolkit.fluxcd.io/prune: disabled

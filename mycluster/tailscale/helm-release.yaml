@@ -1,0 +1,40 @@
+---
+# Tailscale Kubernetes Operator。アプリを tailnet だけに出す（インターネットには出さない）。
+# Ingress の ingressClassName: tailscale で <マシン名>.<tailnet>.ts.net が作られ、証明書も Tailscale が付ける。
+# namespace は tailscale のままにする（kids-bookshelf の NetworkPolicy がこの namespace を指している）。
+#
+# 先に手で作る Secret（Git には入れない）:
+#   kubectl create namespace tailscale
+#   kubectl -n tailscale create secret generic tailscale-operator-oauth \
+#     --from-literal=client_id=<OAuth クライアント ID> --from-literal=client_secret=<シークレット>
+# OAuth クライアントは tailnet の管理画面で作る（Devices Core / Auth Keys / Services の write、タグ tag:k8s-operator）。
+# ACL の tagOwners に tag:k8s-operator と tag:k8s（owner: tag:k8s-operator）を足し、MagicDNS と HTTPS 証明書を有効にする。
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: tailscale-operator
+  namespace: tailscale
+spec:
+  interval: 1h
+  chart:
+    spec:
+      # renovate: registryUrl=https://pkgs.tailscale.com/helmcharts
+      chart: tailscale-operator
+      version: 1.106.6
+      sourceRef:
+        kind: HelmRepository
+        name: tailscale
+        namespace: flux-system
+  install:
+    createNamespace: true
+  targetNamespace: tailscale
+  releaseName: tailscale-operator
+  valuesFrom:
+  - kind: Secret
+    name: tailscale-operator-oauth
+    valuesKey: client_id
+    targetPath: oauth.clientId
+  - kind: Secret
+    name: tailscale-operator-oauth
+    valuesKey: client_secret
+    targetPath: oauth.clientSecret
