@@ -31,6 +31,40 @@ spec:
         ruleSelectorNilUsesHelmValues: false
         # Disable in order to match podmonitor created from other helm charts
         podMonitorSelectorNilUsesHelmValues: false
+    # アラートの通知先（2026-12-23）。kids-bookshelf のアラート（kaitoii11/kids-bookshelf の deploy/monitoring/prometheusrule.yaml）を Slack に送る。
+    # Slack の Incoming Webhook の URL は Git に入れない。先に Secret を作る（無いと Alertmanager の Pod が起動しない）:
+    #   read -r -s -p 'Slack webhook URL: ' URL; echo
+    #   kubectl -n prometheus-system create secret generic alertmanager-slack --from-literal=webhook-url="$URL"; unset URL
+    # Secret は /etc/alertmanager/secrets/alertmanager-slack/webhook-url に入る（alertmanagerSpec.secrets）。
+    # ほかのアプリのアラートも Slack に送るときは、routes に namespace の matcher を足す
+    alertmanager:
+      alertmanagerSpec:
+        secrets:
+          - alertmanager-slack
+      config:
+        global:
+          resolve_timeout: 5m
+        route:
+          # 既定は送らない（kube-prometheus-stack の標準のアラートと Watchdog は今は Slack に流さない）
+          receiver: "null"
+          group_by: [alertname, namespace]
+          group_wait: 30s
+          group_interval: 5m
+          repeat_interval: 12h
+          routes:
+            - receiver: slack
+              matchers:
+                - namespace = "kids-bookshelf"
+        receivers:
+          - name: "null"
+          - name: slack
+            slack_configs:
+              - api_url_file: /etc/alertmanager/secrets/alertmanager-slack/webhook-url
+                send_resolved: true
+                title: '{{ if eq .Status "firing" }}[発生]{{ else }}[解消]{{ end }} {{ .CommonLabels.alertname }}'
+                text: '{{ range .Alerts }}{{ .Annotations.summary }}{{ if .Annotations.description }}{{ "\n" }}{{ .Annotations.description }}{{ end }}{{ "\n" }}{{ end }}'
+        templates:
+          - /etc/alertmanager/config/*.tmpl
     grafana:
       service:
         type: LoadBalancer
