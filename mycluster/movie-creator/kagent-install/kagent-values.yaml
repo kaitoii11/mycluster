@@ -1,0 +1,23 @@
+# kagent の Helm の値（kagent install が渡す）。movie-creator の kind の e2e（.github/workflows/e2e-kind.yml）で
+# 通した値から、kind 専用のもの（ローカルのレジストリ、小さい CPU）を外した。
+ui:
+  replicas: 0            # 画面は使わない（movie-creator の画面から使う）。使うなら消す
+kagent-tools:
+  enabled: false
+config:
+  runtimeDefaults:
+    # 4つのエージェントは movie-tools の道具だけで足りる。kagent が既定で足す bash などは外す。
+    # read_file / write_file / edit_file はこの設定では外せない（movie-creator の PR #3 に書いた）
+    builtinTools:
+      disableBash: true
+      disableFileSearch: true
+      disableAskUser: true
+substrateWorkerPool:
+  create: true
+  sandboxClass: gvisor
+harnesses:
+  enabled: true
+  codex:
+    enabled: false
+  claude:
+    enabled: false

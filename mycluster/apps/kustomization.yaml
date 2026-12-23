@@ -8,3 +8,4 @@ resources:
 - ../authentik
 - ../kids-bookshelf
 - ../family-visit-log
+- ../movie-creator

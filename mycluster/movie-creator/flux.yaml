@@ -1,0 +1,48 @@
+# movie-creator（画像1枚とプロンプトから短い動画を作る、kagent のエージェントのアプリ）。
+# マニフェストは kaitoii11/movie-creator の deploy/ にあり、ここでは同期の設定だけを持つ（kids-bookshelf と同じ形）。
+# 入れる前の手順（kagent を入れる、Secret を作る）は README.md。それが済むまで suspend: true のままにする。
+#
+# movie-creator は private リポジトリなので、読み取り専用のデプロイキーが要る（Git には入れない）:
+#   flux create secret git movie-creator-git --url=ssh://git@github.com/kaitoii11/movie-creator --namespace=flux-system
+#   表示された公開鍵を movie-creator の Settings → Deploy keys に足す（Allow write access は付けない）
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: movie-creator
+  namespace: flux-system
+spec:
+  interval: 5m
+  url: ssh://git@github.com/kaitoii11/movie-creator
+  secretRef:
+    name: movie-creator-git
+  ref:
+    branch: main
+  ignore: |
+    /*
+    !/deploy/
+---
+# deploy/overlays/home: dry-run の形（LLM は Anthropic を本当に呼ぶ、動画 API は呼ばない）、
+# GHCR のイメージ、状態の表の CloudNativePG、Tailscale の Ingress（https://movie.<tailnet>.ts.net）。
+# アプリの名前空間 movie-creator と、kagent 名前空間のエージェント・ModelConfig・RemoteMCPServer を作る。
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: movie-creator
+  namespace: flux-system
+spec:
+  suspend: true
+  interval: 10m
+  retryInterval: 2m
+  timeout: 15m
+  sourceRef:
+    kind: GitRepository
+    name: movie-creator
+  path: ./deploy/overlays/home
+  prune: true
+  wait: true
+  # kstatus は汎用の CR の Ready 条件を見ないので、CNPG Cluster は Ready=True になるまで待つよう明示する（kids-bookshelf と同じ）
+  healthCheckExprs:
+    - apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      inProgress: "!has(status.conditions) || !status.conditions.exists(e, e.type == 'Ready' && e.status == 'True')"
+      current: "has(status.conditions) && status.conditions.exists(e, e.type == 'Ready' && e.status == 'True')"
