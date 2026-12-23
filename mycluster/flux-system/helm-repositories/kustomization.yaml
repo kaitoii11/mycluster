@@ -8,6 +8,7 @@ resources:
   - flagger.yaml
   - fluentbit.yaml
   - garage.yaml
+  - itzg.yaml
   - jetstack.yaml
   - longhorn.yaml
   - metallb.yaml

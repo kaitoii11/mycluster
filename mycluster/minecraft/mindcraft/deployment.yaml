@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mindcraft
+  namespace: minecraft
+  labels:
+    app: mindcraft
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: mindcraft
+  template:
+    metadata:
+      labels:
+        app: mindcraft
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mindcraft
+          # .github/workflows/mindcraft-image.yaml でビルドしたイメージ
+          image: ghcr.io/kaitoii11/mindcraft:v0.2.0
+          imagePullPolicy: IfNotPresent
+          env:
+            # settings.js を上書きする (main.js が SETTINGS_JSON を読む)
+            # allow_insecure_coding は false のまま (LLM が書いたコードを実行させない)
+            - name: SETTINGS_JSON
+              value: |
+                {
+                  "host": "minecraft.minecraft.svc.cluster.local",
+                  "port": 25565,
+                  "auth": "offline",
+                  "minecraft_version": "1.21.6",
+                  "allow_insecure_coding": false,
+                  "allow_vision": false,
+                  "render_bot_view": false,
+                  "auto_open_ui": false,
+                  "spawn_timeout": 120
+                }
+            - name: PROFILES
+              value: '["./profiles/k8s/andy.json"]'
+            # API キーは Secret から渡す (Secret はリポジトリに入れず kubectl で作る)
+            - name: OPENROUTER_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: mindcraft-llm
+                  key: OPENROUTER_API_KEY
+          # MindServer の UI (8080) は Pod 内の localhost でしか待ち受けない。
+          # 見るときは kubectl port-forward を使う
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 2Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: profiles
+              mountPath: /app/profiles/k8s
+              readOnly: true
+            - name: sessions
+              mountPath: /app/sessions
+      volumes:
+        - name: profiles
+          configMap:
+            name: mindcraft-profiles
+        - name: sessions
+          emptyDir: {}
