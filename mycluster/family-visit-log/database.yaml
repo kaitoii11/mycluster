@@ -1,0 +1,55 @@
+---
+# family-visit-log（訪問アプリ）の PostgreSQL（CloudNativePG）。
+# Supabase（PostgreSQL 17）から pg_dump / pg_restore で移すので、メジャーを 17 に合わせる。
+# CNPG が Secret visit-db-app（owner の app。マイグレーション用）を作る。
+#
+# API はテーブルの owner ではないロール visit_api でつなぐ。owner は RLS を素通りするため
+# （apps/api は SET ROLE をせず、接続したロールのまま set_config('app.current_user_id') して問い合わせる）。
+# visit_api のパスワードは手で作る Secret（Git には入れない。URL に入れるので記号を使わない）:
+#   kubectl -n family-visit-log create secret generic visit-db-api --type=kubernetes.io/basic-auth \
+#     --from-literal=username=visit_api --from-literal=password="$(openssl rand -hex 24)"
+# visit_api へのテーブル・関数の権限（GRANT）はマイグレーション側で付ける。
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: visit-db
+  namespace: family-visit-log
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  instances: 2
+  imageName: ghcr.io/cloudnative-pg/postgresql:17
+  primaryUpdateStrategy: unsupervised
+  bootstrap:
+    initdb:
+      database: app
+      owner: app
+  managed:
+    roles:
+    - name: visit_api
+      ensure: present
+      login: true
+      superuser: false
+      createdb: false
+      createrole: false
+      inherit: true
+      passwordSecret:
+        name: visit-db-api
+  storage:
+    storageClass: longhorn-db
+    size: 5Gi
+  postgresql:
+    parameters:
+      # レプリカが落ちたままでも primary が WAL を溜め続けてボリュームを埋めないように（ボリュームの約20%）
+      max_slot_wal_keep_size: "1GB"
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: kubernetes.io/hostname
+    # Longhorn は1レプリカなので、2インスタンスを必ず別ノードに置く
+    podAntiAffinityType: required
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi

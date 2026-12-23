@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: family-visit-log
+  annotations:
+    # 家族の訪問記録が入る DB を、Git からの削除で消さない
+    kustomize.toolkit.fluxcd.io/prune: disabled

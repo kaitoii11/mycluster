@@ -1,0 +1,127 @@
+---
+# apps/api（Fastify）。DB は visit_api ロール、認証は Authentik の JWKS、写真は Garage（S3）。
+#
+# 手で作る Secret（Git には入れない）:
+#   kubectl -n family-visit-log create secret generic family-visit-log-api \
+#     --from-literal=tailnet=<tailnet>.ts.net \
+#     --from-literal=s3-access-key=<Garage のキー ID> \
+#     --from-literal=s3-secret-key=<Garage のシークレット>
+# Garage のキーは mycluster/garage/helm-release.yaml の手順で作る（バケット visit-photos に読み書き）。
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: visit-api
+  namespace: family-visit-log
+  labels:
+    app.kubernetes.io/name: visit-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: visit-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: visit-api
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        # node:22-slim の node ユーザー
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: api
+        # TODO: イメージの名前とタグは、family-visit-log の CI が GHCR に出すものに合わせる（まだ無い）
+        image: ghcr.io/kaitoii11/family-visit-log-api:0.1.0
+        ports:
+        - name: http
+          containerPort: 3001
+        env:
+        - name: API_PORT
+          value: "3001"
+        - name: TAILNET
+          valueFrom:
+            secretKeyRef:
+              name: family-visit-log-api
+              key: tailnet
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: visit-db-api
+              key: password
+        - name: DATABASE_URL
+          value: postgresql://visit_api:$(DB_PASSWORD)@visit-db-rw.family-visit-log.svc:5432/app
+        - name: AUTHENTIK_JWKS_URL
+          value: https://auth.$(TAILNET)/application/o/family-visit-log/jwks/
+        # 写真の署名付き URL はスマホのブラウザが直接開くので、tailnet の名前で署名する
+        - name: MINIO_ENDPOINT
+          value: photos.$(TAILNET)
+        - name: MINIO_PORT
+          value: "443"
+        - name: MINIO_USE_SSL
+          value: "true"
+        - name: MINIO_BUCKET
+          value: visit-photos
+        - name: MINIO_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: family-visit-log-api
+              key: s3-access-key
+        - name: MINIO_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: family-visit-log-api
+              key: s3-secret-key
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 20
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: visit-api
+  namespace: family-visit-log
+spec:
+  selector:
+    app.kubernetes.io/name: visit-api
+  ports:
+  - name: http
+    port: 3001
+    targetPort: http
+---
+# https://family-visit-log-api.<tailnet>.ts.net（tailnet だけ。family-visit-log の ADR-0030）。
+# Web（apps/web）の配信方法はまだ決まっていないので、ここでは API だけを出す。
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: visit-api
+  namespace: family-visit-log
+spec:
+  ingressClassName: tailscale
+  defaultBackend:
+    service:
+      name: visit-api
+      port:
+        number: 3001
+  tls:
+  - hosts:
+    - family-visit-log-api

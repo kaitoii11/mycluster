@@ -1,0 +1,19 @@
+---
+# API（app/）は、イメージが GHCR に出るまで止めておく（suspend: true）。
+# イメージのタグと Secret family-visit-log-api ができたら suspend を外す。
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: family-visit-log-app
+  namespace: flux-system
+spec:
+  suspend: true
+  interval: 10m
+  retryInterval: 2m
+  timeout: 5m
+  path: ./mycluster/family-visit-log/app
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
