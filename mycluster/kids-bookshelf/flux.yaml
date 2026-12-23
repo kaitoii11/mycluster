@@ -1,0 +1,101 @@
+# kids-bookshelf（子どもの読書管理アプリ）。マニフェストは kaitoii11/kids-bookshelf の deploy/ にあり、ここでは同期の設定だけを持つ。
+# 元: kaitoii11/kids-bookshelf の deploy/flux/kustomizations.yaml（url を SSH にして secretRef を足した）。
+#   db（CNPG Cluster が Ready）→ migrate（Job が完了）→ app（Deployment が Available）→ monitoring
+#
+# kids-bookshelf は private リポジトリなので、読み取り専用のデプロイキーが要る（Git には入れない）:
+#   flux create secret git kids-bookshelf-git --url=ssh://git@github.com/kaitoii11/kids-bookshelf --namespace=flux-system
+#   表示された公開鍵を kids-bookshelf の Settings → Deploy keys に足す（Allow write access は付けない）
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: kids-bookshelf
+  namespace: flux-system
+spec:
+  interval: 5m
+  url: ssh://git@github.com/kaitoii11/kids-bookshelf
+  secretRef:
+    name: kids-bookshelf-git
+  ref:
+    branch: main
+  ignore: |
+    /*
+    !/deploy/
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: kids-bookshelf-db
+  namespace: flux-system
+spec:
+  interval: 10m
+  sourceRef:
+    kind: GitRepository
+    name: kids-bookshelf
+  path: ./deploy/overlays/home/db
+  prune: true
+  wait: true
+  timeout: 15m
+  # Kustomization を消しても DB 層のリソースは残す（prune: disabled アノテーションとの二重の備え）
+  deletionPolicy: Orphan
+  # kstatus は汎用の CR の Ready 条件を見ないので、CNPG Cluster は Ready=True になるまで待つよう明示する。
+  # TODO(要実機確認): status がまだ無い作成直後の評価。だめでもランナー側が DB を最大10分待つ
+  healthCheckExprs:
+    - apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      inProgress: "!has(status.conditions) || !status.conditions.exists(e, e.type == 'Ready' && e.status == 'True')"
+      current: "has(status.conditions) && status.conditions.exists(e, e.type == 'Ready' && e.status == 'True')"
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: kids-bookshelf-migrate
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: kids-bookshelf-db
+  interval: 10m
+  sourceRef:
+    kind: GitRepository
+    name: kids-bookshelf
+  path: ./deploy/overlays/home/migrate
+  prune: true
+  wait: true
+  # Job の spec は不変。イメージが変わったら作り直してマイグレーションを流し直す
+  force: true
+  timeout: 20m
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: kids-bookshelf-app
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: kids-bookshelf-migrate
+  interval: 10m
+  sourceRef:
+    kind: GitRepository
+    name: kids-bookshelf
+  path: ./deploy/overlays/home/app
+  prune: true
+  wait: true
+  timeout: 10m
+---
+# 層4: ServiceMonitor / PodMonitor（task-39）。app の後。Prometheus Operator の CRD が無くても失敗するのはこの層だけで、
+# db / migrate / app の更新は止まらない（docs/monitoring.md）
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: kids-bookshelf-monitoring
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: kids-bookshelf-app
+  interval: 10m
+  sourceRef:
+    kind: GitRepository
+    name: kids-bookshelf
+  path: ./deploy/overlays/home/monitoring
+  prune: true
+  wait: true
+  timeout: 5m
