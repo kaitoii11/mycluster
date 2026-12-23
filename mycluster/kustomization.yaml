@@ -1,7 +1,8 @@
 ---
 # Applied by the Flux Kustomization "flux-system" (path ./mycluster).
-# Everything else is split into two Flux Kustomizations in infrastructure.yaml:
-#   controllers (HelmReleases)  ->  configs (resources that need their CRDs, apps)
+# Everything else is split into three Flux Kustomizations in infrastructure.yaml:
+#   controllers (HelmReleases)  ->  configs (resources that need their CRDs)
+#                               ->  apps (shared app infra and the apps)
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:

@@ -1,0 +1,11 @@
+---
+# Longhorn のスナップショット（同じボリュームの中に残す。バックアップ先へのバックアップではない）。
+# 名前は kids-bookshelf の deploy/overlays/home/db が指している名前に合わせてある。
+apiVersion: snapshot.storage.k8s.io/v1
+kind: VolumeSnapshotClass
+metadata:
+  name: longhorn-snapshot-vsc
+driver: driver.longhorn.io
+deletionPolicy: Delete
+parameters:
+  type: snap

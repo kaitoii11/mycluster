@@ -1,0 +1,35 @@
+---
+# Authentik の PostgreSQL（CloudNativePG）。CNPG が Secret authentik-db-app（username / password / uri など）を作る。
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: authentik-db
+  namespace: authentik
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  instances: 2
+  imageName: ghcr.io/cloudnative-pg/postgresql:17
+  primaryUpdateStrategy: unsupervised
+  bootstrap:
+    initdb:
+      database: authentik
+      owner: authentik
+  storage:
+    storageClass: longhorn-db
+    size: 5Gi
+  postgresql:
+    parameters:
+      # レプリカが落ちたままでも primary が WAL を溜め続けてボリュームを埋めないように（ボリュームの約20%）
+      max_slot_wal_keep_size: "1GB"
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: kubernetes.io/hostname
+    # Longhorn は1レプリカなので、2インスタンスを必ず別ノードに置く
+    podAntiAffinityType: required
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi

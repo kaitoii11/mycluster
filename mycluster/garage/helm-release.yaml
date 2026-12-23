@@ -1,0 +1,44 @@
+---
+# Garage（S3 互換）。family-visit-log の写真の保存先（family-visit-log の ADR-0032。MinIO OSS 版の後継）。
+# 単一ノード構成（--single-node、replication_factor = 1）。冗長化は Longhorn の2レプリカに任せる。
+#
+# 入れた後に手でやること（バケットとアプリ用のキー。キーは Git に入れない）:
+#   kubectl -n garage exec -it garage-0 -- /garage status
+#   kubectl -n garage exec -it garage-0 -- /garage bucket create visit-photos
+#   kubectl -n garage exec -it garage-0 -- /garage key create family-visit-log
+#   kubectl -n garage exec -it garage-0 -- /garage bucket allow --read --write visit-photos --key family-visit-log
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: garage
+  namespace: garage
+spec:
+  interval: 1h
+  chart:
+    spec:
+      # renovate: registryUrl=https://garagehq.deuxfleurs.fr/_helm
+      chart: garage
+      version: 0.10.2
+      sourceRef:
+        kind: HelmRepository
+        name: garage
+        namespace: flux-system
+  install:
+    createNamespace: true
+  targetNamespace: garage
+  releaseName: garage
+  values:
+    garage:
+      singleNode: true
+      s3:
+        api:
+          # family-visit-log の apps/api は minio クライアントの既定リージョン（us-east-1）で署名する。
+          # 設定でリージョンを変えられないので、Garage 側をそれに合わせる
+          region: us-east-1
+    persistence:
+      meta:
+        storageClass: longhorn-2replicas
+        size: 1Gi
+      data:
+        storageClass: longhorn-2replicas
+        size: 20Gi

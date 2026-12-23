@@ -7,13 +7,17 @@ kind: Kustomization
 resources:
 #- ../adguard
 - ../cert-manager
+- ../cnpg
 - ../flagger
 - ../fluent
+- ../garage
 - ../metallb
 - ../metrics-server
 - ../node-feature-discovery
 - ../longhorn
 - ../prometheus
+- ../snapshot-controller
+- ../tailscale
 - ../traefik
 patches:
 # These charts create a ServiceMonitor themselves, so install them after

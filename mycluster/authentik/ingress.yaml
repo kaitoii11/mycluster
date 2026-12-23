@@ -1,0 +1,21 @@
+---
+# https://auth.<tailnet>.ts.net（tailnet だけ）。kids-bookshelf と family-visit-log の OIDC の issuer になる。
+# 両アプリの API がクラスタ内から同じ名前で Authentik につなぐので、クラスタ内の通信をこの Ingress のプロキシ経由にする
+# 注釈を付ける（../platform の DNSConfig と CoreDNS の ts.net のスタブが前提）。
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: authentik
+  namespace: authentik
+  annotations:
+    tailscale.com/experimental-forward-cluster-traffic-via-ingress: "true"
+spec:
+  ingressClassName: tailscale
+  defaultBackend:
+    service:
+      name: authentik-server
+      port:
+        number: 80
+  tls:
+  - hosts:
+    - auth

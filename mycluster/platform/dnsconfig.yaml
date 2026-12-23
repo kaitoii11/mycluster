@@ -1,0 +1,22 @@
+---
+# クラスタ内から *.ts.net を引けるようにする（API が https://auth.<tailnet>.ts.net の Authentik や
+# https://photos.<tailnet>.ts.net の Garage に、tailnet と同じ名前でつなぐため。証明書の名前が合うので Service 名では代わりにならない）。
+# Tailscale の文書「Use DNSConfig for in-cluster MagicDNS resolution」の例のまま。
+#
+# CoreDNS は kubeadm が持っている ConfigMap なので Flux では管理しない。入った後に手で ts.net のスタブを足す:
+#   kubectl get dnsconfig ts-dns -o jsonpath='{.status.nameserver.ip}'
+#   kubectl -n kube-system edit configmap coredns
+#     ts.net:53 {
+#         errors
+#         cache 30
+#         forward . <上の IP>
+#     }
+apiVersion: tailscale.com/v1alpha1
+kind: DNSConfig
+metadata:
+  name: ts-dns
+spec:
+  nameserver:
+    image:
+      repo: tailscale/k8s-nameserver
+      tag: unstable

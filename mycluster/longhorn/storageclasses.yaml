@@ -1,0 +1,30 @@
+---
+# CloudNativePG の DB 用。レプリケーションは CNPG（instances: 2、別ノード）が担うので、Longhorn 側は1レプリカ・同じノードに置く。
+# PVC を消しても Longhorn のボリュームは残す（Retain）。
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-db
+provisioner: driver.longhorn.io
+parameters:
+  numberOfReplicas: "1"
+  dataLocality: strict-local
+  staleReplicaTimeout: "30"
+  fsType: ext4
+reclaimPolicy: Retain
+allowVolumeExpansion: true
+volumeBindingMode: WaitForFirstConsumer
+---
+# アプリ側で複製しないもの（Garage の単一ノードなど）用。NUC 2台に1つずつレプリカを置く。
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-2replicas
+provisioner: driver.longhorn.io
+parameters:
+  numberOfReplicas: "2"
+  staleReplicaTimeout: "30"
+  fsType: ext4
+reclaimPolicy: Retain
+allowVolumeExpansion: true
+volumeBindingMode: Immediate

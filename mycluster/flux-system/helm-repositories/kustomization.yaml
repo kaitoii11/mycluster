@@ -3,12 +3,17 @@ kind: Kustomization
 namespace: flux-system
 resources:
   - aqua.yaml
+  - authentik.yaml
+  - cnpg.yaml
   - flagger.yaml
   - fluentbit.yaml
+  - garage.yaml
   - jetstack.yaml
   - longhorn.yaml
   - metallb.yaml
   - metrics-server.yaml
   - node-feature-discovery.yaml
+  - piraeus.yaml
   - prometheus.yaml
+  - tailscale.yaml
   - traefik.yaml
