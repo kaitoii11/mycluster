@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - helm-release.yaml
+  - grafana-cloud-remote-write.yaml
 configMapGenerator:
   - name: cilium-dashboards
     namespace: prometheus-system

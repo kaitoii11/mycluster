@@ -1,0 +1,58 @@
+# Grafana Cloud への remote_write（手元の Prometheus はそのまま、大事なメトリクスだけを送る）。
+#
+# HelmRelease "prometheus" が valuesFrom でこの ConfigMap を読み、送り先 URL とユーザー・トークンは
+# Secret "grafana-cloud-remote-write"（Git には入れない）から入る。Secret は PR をマージする前に手で作る:
+#
+#   read -r  -p 'remote_write URL: ' GC_URL
+#   read -r  -p 'Username (数字の ID): ' GC_USER
+#   read -rs -p 'Token (metrics:write): ' GC_TOKEN; echo
+#   kubectl -n prometheus-system create secret generic grafana-cloud-remote-write \
+#     --from-literal=url="$GC_URL" --from-literal=username="$GC_USER" --from-literal=password="$GC_TOKEN"
+#   kubectl -n prometheus-system label secret grafana-cloud-remote-write reconcile.fluxcd.io/watch=Enabled
+#   unset GC_URL GC_USER GC_TOKEN
+#
+# Secret が無いと HelmRelease の更新が失敗する（今動いている Prometheus はそのまま）。
+#
+# 送るもの（metric 名の許可リスト）。無料枠は 10k active series。30 秒間隔のスクレイプは
+# 1 系列あたり 2 DPM なので、Grafana 側の数え方しだいで「系列数 × 2」相当になりうる。
+# 送信量は Prometheus の prometheus_remote_storage_samples_total で、
+# 系列数は Grafana Cloud 側の grafanacloud_instance_active_series で確かめる。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-grafana-cloud-values
+  namespace: prometheus-system
+  labels:
+    # 中身を変えたら HelmRelease をすぐ更新させる
+    reconcile.fluxcd.io/watch: Enabled
+data:
+  values.yaml: |
+    prometheus:
+      prometheusSpec:
+        remoteWrite:
+          # url は Secret の url キーから valuesFrom（targetPath）で入る
+          - name: grafana-cloud
+            basicAuth:
+              username:
+                name: grafana-cloud-remote-write
+                key: username
+              password:
+                name: grafana-cloud-remote-write
+                key: password
+            writeRelabelConfigs:
+              # 1. 許可リストにある metric だけを残す
+              - sourceLabels: [__name__]
+                action: keep
+                regex: >-
+                  up|ALERTS|node_boot_time_seconds|node_filesystem_avail_bytes|node_filesystem_size_bytes|instance:node_cpu_utilisation:rate5m|instance:node_memory_utilisation:ratio|instance:node_load1_per_cpu:ratio|kube_node_status_condition|kube_node_spec_unschedulable|kube_deployment_spec_replicas|kube_deployment_status_replicas_available|kube_statefulset_replicas|kube_statefulset_status_replicas_ready|kube_daemonset_status_desired_number_scheduled|kube_daemonset_status_number_ready|kube_pod_container_status_restarts_total|kubelet_volume_stats_used_bytes|kubelet_volume_stats_capacity_bytes|gotk_resource_info|longhorn_volume_robustness|longhorn_node_storage_usage_bytes|longhorn_node_storage_capacity_bytes|cnpg_collector_up
+              # 2. ノードの状態は Ready だけ（DiskPressure などは ALERTS で分かる）
+              - sourceLabels: [__name__, condition]
+                action: drop
+                regex: kube_node_status_condition;(DiskPressure|MemoryPressure|PIDPressure|NetworkUnavailable)
+              # 3. tmpfs のファイルシステムは送らない
+              - sourceLabels: [__name__, fstype]
+                action: drop
+                regex: node_filesystem_.+;tmpfs
+              # 4. Grafana Cloud 側で見分けるためのラベル（手元の Prometheus には付かない）
+              - targetLabel: cluster
+                replacement: home
