@@ -8,8 +8,6 @@ spec:
   interval: 1h
   chart:
     spec:
-      # Pinned to the running 1.6.1: chart >=1.12 needs Kubernetes >=1.34 and Longhorn only upgrades one minor at a time.
-      # Do not merge Renovate's 1.13 update until the cluster is reinstalled on a newer Kubernetes.
       # renovate: registryUrl=https://charts.longhorn.io
       chart: longhorn
       version: 1.13.1
