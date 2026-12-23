@@ -1,0 +1,11 @@
+# kagent CLI（v1.0.3）の設定。リポジトリの一番上から使う:
+#   kagent --config mycluster/movie-creator/kagent-install/config.yaml install --namespace kagent --provider Anthropic --timeout 15m
+# Substrate（ate-system）、証明書の CA、開発用 PostgreSQL（kagent 名前空間、既定の StorageClass に 500Mi）、kagent を入れる。
+# Kubernetes のリソースではないので、Flux の kustomization には入れない。
+install:
+  kagent:
+    valuesFiles:
+      - mycluster/movie-creator/kagent-install/kagent-values.yaml
+  substrate:
+    valuesFiles:
+      - mycluster/movie-creator/kagent-install/substrate-values.yaml
