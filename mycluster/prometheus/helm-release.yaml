@@ -41,6 +41,53 @@ spec:
         ruleSelectorNilUsesHelmValues: false
         # Disable in order to match podmonitor created from other helm charts
         podMonitorSelectorNilUsesHelmValues: false
+    # アラートの通知先（2026-12-23）。kids-bookshelf のアラート（kaitoii11/kids-bookshelf の deploy/monitoring/prometheusrule.yaml）を Slack に送る。
+    # Slack の Incoming Webhook の URL は Git に入れない。先に Secret を作る（無いと Alertmanager の Pod が起動しない）:
+    #   read -r -s -p 'Slack webhook URL: ' URL; echo
+    #   kubectl -n prometheus-system create secret generic alertmanager-slack --from-literal=webhook-url="$URL"; unset URL
+    # Secret は /etc/alertmanager/secrets/alertmanager-slack/webhook-url に入る（alertmanagerSpec.secrets）。
+    # ほかのアプリのアラートも Slack に送るときは、routes に namespace の matcher を足す
+    # 2026-12-24: クラスタの重大な標準アラート（ノードが落ちた・ディスクが埋まる）も Slack に送る。
+    #   severity=critical を丸ごと送らないのは、kubeadm では controller-manager / scheduler / etcd / kube-proxy を
+    #   既定ではスクレイプできず、KubeSchedulerDown などの critical が常に鳴るため（chart 86.2.1 の rules-1.14 を確認）。名前で選ぶ
+    #   Longhorn と CNPG の故障は、このチャートの標準ルールには無い（kids-bookshelf の issue で判断を待つ）
+    alertmanager:
+      alertmanagerSpec:
+        secrets:
+          - alertmanager-slack
+      config:
+        global:
+          resolve_timeout: 5m
+        route:
+          # 既定は送らない（下の routes で選んだもの以外の標準アラートと Watchdog は Slack に流さない。Watchdog は Grafana Cloud で外から見る）
+          receiver: "null"
+          group_by: [alertname, namespace]
+          group_wait: 30s
+          group_interval: 5m
+          repeat_interval: 12h
+          routes:
+            - receiver: slack
+              matchers:
+                - namespace = "kids-bookshelf"
+            # ノードが落ちた・kubelet が止まった・PV の故障（標準ルールの severity は warning のものもあるが、ノード2台では1台でも重大）
+            - receiver: slack
+              matchers:
+                - alertname =~ "KubeNodeNotReady|KubeNodeUnreachable|KubeletDown|KubePersistentVolumeErrors"
+            # ディスク・PV がもうすぐ埋まる（critical の段階だけ。warning は送らない）
+            - receiver: slack
+              matchers:
+                - alertname =~ "KubePersistentVolumeFillingUp|NodeFilesystemAlmostOutOfSpace|NodeFilesystemSpaceFillingUp"
+                - severity = "critical"
+        receivers:
+          - name: "null"
+          - name: slack
+            slack_configs:
+              - api_url_file: /etc/alertmanager/secrets/alertmanager-slack/webhook-url
+                send_resolved: true
+                title: '{{ if eq .Status "firing" }}[発生]{{ else }}[解消]{{ end }} {{ .CommonLabels.alertname }}'
+                text: '{{ range .Alerts }}{{ .Annotations.summary }}{{ if .Annotations.description }}{{ "\n" }}{{ .Annotations.description }}{{ end }}{{ "\n" }}{{ end }}'
+        templates:
+          - /etc/alertmanager/config/*.tmpl
     grafana:
       service:
         type: LoadBalancer
