@@ -31,6 +31,31 @@ spec:
         ruleSelectorNilUsesHelmValues: false
         # Disable in order to match podmonitor created from other helm charts
         podMonitorSelectorNilUsesHelmValues: false
+        # 外からの見張り（2026-12-24）。家の Prometheus・Alertmanager・回線が止まったことに家の外で気づくため、
+        # Grafana Cloud に「生きている」印だけを送る。送るのは2種類だけ（無料枠 1 万シリーズに対して数シリーズ）:
+        #   ALERTS{alertname="Watchdog"}（Prometheus がルールを評価できている）と up{job=~".*alertmanager.*"}（Alertmanager が動いている）
+        # Grafana Cloud 側で「10 分届かない」か「Alertmanager が 0」なら Slack に知らせる（ルールは Grafana Cloud の画面で作る。PR の説明）。
+        # 先に Secret を作る（無いと Prometheus が送れないだけで、ほかには影響しない）:
+        #   read -r -p 'Grafana Cloud の Prometheus の User（数字）: ' U
+        #   read -r -s -p 'Grafana Cloud のアクセスポリシーのトークン（metrics:write）: ' P; echo
+        #   kubectl -n prometheus-system create secret generic grafana-cloud-remote-write --from-literal=username="$U" --from-literal=password="$P"; unset U P
+        remoteWrite:
+          - name: grafana-cloud
+            # Grafana Cloud のスタックの Prometheus の Remote Write の URL（リージョンごとの共通のホストで、秘密ではない）。スタックを作ったら置き換える
+            url: https://prometheus-prod-REPLACE-ME.grafana.net/api/prom/push
+            basicAuth:
+              username:
+                name: grafana-cloud-remote-write
+                key: username
+              password:
+                name: grafana-cloud-remote-write
+                key: password
+            writeRelabelConfigs:
+              # __name__;alertname;job をつないで、上の2種類だけ残す（ほかは何も送らない）
+              - sourceLabels: [__name__, alertname, job]
+                separator: ";"
+                regex: "ALERTS;Watchdog;|up;;.*alertmanager.*"
+                action: keep
     # アラートの通知先（2026-12-23）。kids-bookshelf のアラート（kaitoii11/kids-bookshelf の deploy/monitoring/prometheusrule.yaml）を Slack に送る。
     # Slack の Incoming Webhook の URL は Git に入れない。先に Secret を作る（無いと Alertmanager の Pod が起動しない）:
     #   read -r -s -p 'Slack webhook URL: ' URL; echo
