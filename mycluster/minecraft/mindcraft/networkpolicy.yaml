@@ -1,0 +1,45 @@
+# Mindcraft の Pod には外から接続させない。
+# 出ていく先は DNS、同じ namespace の Minecraft サーバー、インターネットの 443 番 (LLM API) だけにする。
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mindcraft
+  namespace: minecraft
+spec:
+  podSelector:
+    matchLabels:
+      app: mindcraft
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress: []
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: minecraft
+      ports:
+        - protocol: TCP
+          port: 25565
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+      ports:
+        - protocol: TCP
+          port: 443

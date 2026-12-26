@@ -1,0 +1,39 @@
+name: mindcraft-image
+
+# Mindcraft には公開されたコンテナイメージがないので、ここでビルドして GHCR に置く。
+# Actions の画面から手動で実行する。
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "mindcraft-bots/mindcraft のタグ"
+        required: true
+        default: "v0.2.0"
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/mindcraft
+      REF: ${{ inputs.ref }}
+    steps:
+      - name: Checkout mycluster
+        uses: actions/checkout@v7
+      - name: Checkout mindcraft
+        uses: actions/checkout@v7
+        with:
+          repository: mindcraft-bots/mindcraft
+          ref: ${{ inputs.ref }}
+          path: mindcraft-src
+      - name: Login to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build upstream image
+        run: docker build -t mindcraft-upstream:local ./mindcraft-src
+      - name: Build non-root image
+        run: docker build --build-arg BASE=mindcraft-upstream:local -t "${IMAGE}:${REF}" images/mindcraft
+      - name: Push
+        run: docker push "${IMAGE}:${REF}"
