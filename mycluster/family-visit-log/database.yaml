@@ -1,6 +1,6 @@
 ---
 # family-visit-log（訪問アプリ）の PostgreSQL（CloudNativePG）。
-# Supabase（PostgreSQL 17）から pg_dump / pg_restore で移すので、メジャーを 17 に合わせる。
+# Supabase（PostgreSQL 17）とメジャーを合わせる。Supabase から移すデータは無く、空の DB にスキーマを入れる。
 # CNPG が Secret visit-db-app（owner の app。マイグレーション用）を作る。
 #
 # API はテーブルの owner ではないロール visit_api でつなぐ。owner は RLS を素通りするため
@@ -8,7 +8,12 @@
 # visit_api のパスワードは手で作る Secret（Git には入れない。URL に入れるので記号を使わない）:
 #   kubectl -n family-visit-log create secret generic visit-db-api --type=kubernetes.io/basic-auth \
 #     --from-literal=username=visit_api --from-literal=password="$(openssl rand -hex 24)"
-# visit_api へのテーブル・関数の権限（GRANT）はマイグレーション側で付ける。
+# visit_api へのテーブル・関数の権限（GRANT）と RLS ポリシーは、マイグレーション側で authenticated 宛てに付ける。
+# そのため visit_api は authenticated のメンバーにする（inRoles）。
+#
+# ロール anon / authenticated / service_role（ログインしない）は、Supabase 前提のマイグレーションが
+# あることを前提にしている。テーブルの owner（app。CREATEROLE を持たない）では作れないので、ここで作る。
+# スキーマとマスターデータは family-visit-log の db/selfhost/README.md の手順で、owner（app）で流す。
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
@@ -26,6 +31,15 @@ spec:
       owner: app
   managed:
     roles:
+    - name: anon
+      ensure: present
+      login: false
+    - name: authenticated
+      ensure: present
+      login: false
+    - name: service_role
+      ensure: present
+      login: false
     - name: visit_api
       ensure: present
       login: true
@@ -33,6 +47,8 @@ spec:
       createdb: false
       createrole: false
       inherit: true
+      inRoles:
+      - authenticated
       passwordSecret:
         name: visit-db-api
   storage:
