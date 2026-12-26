@@ -33,8 +33,9 @@ spec:
           type: RuntimeDefault
       containers:
       - name: api
-        # TODO: イメージの名前とタグは、family-visit-log の CI が GHCR に出すものに合わせる（まだ無い）
-        image: ghcr.io/kaitoii11/family-visit-log-api:0.1.0
+        # family-visit-log の .github/workflows/api-image.yml が main で出すタグ（main-<sha7>-<unix 秒>）。
+        # いまは手で上げる（Flux の image automation はまだ入れていない）
+        image: ghcr.io/kaitoii11/family-visit-log-api:main-af4e95e-1798041170
         ports:
         - name: http
           containerPort: 3001
