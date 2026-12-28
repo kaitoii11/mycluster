@@ -19,6 +19,19 @@ spec:
     createNamespace: true
   targetNamespace: fluent
   releaseName: fluent-bit
+  # ログの送り先は Grafana Cloud の Loki（2026-12-28）。
+  # 接続情報は Git に入れず、手で作る Secret "grafana-cloud-logs"（namespace fluent）から環境変数で入る:
+  #   read -r  -p 'Loki host (https:// を付けない。例 logs-prod-XXX.grafana.net): ' GC_HOST
+  #   read -r  -p 'Loki user (数字の ID): ' GC_USER
+  #   read -rs -p 'Token (logs:write): ' GC_TOKEN; echo
+  #   kubectl -n fluent create secret generic grafana-cloud-logs \
+  #     --from-literal=host="$GC_HOST" --from-literal=username="$GC_USER" --from-literal=password="$GC_TOKEN"
+  #   unset GC_HOST GC_USER GC_TOKEN
+  # Secret が無いと fluent-bit の Pod が CreateContainerConfigError で起動しない。
+  # Secret を作り直したら Pod は自動では読み直さないので kubectl -n fluent rollout restart ds/fluent-bit。
+  #
+  # 量（無料枠は月 50 GB、保存 14 日）を絞るときは、inputs の Exclude_Path に
+  # /var/log/containers/*_<namespace>_*.log を足すと、その namespace のログを読まなくなる。
   values:
     kind: DaemonSet
     rbac:
@@ -30,6 +43,22 @@ spec:
       enabled: true
     dashboards:
       enabled: true
+    env:
+      - name: LOKI_HOST
+        valueFrom:
+          secretKeyRef:
+            name: grafana-cloud-logs
+            key: host
+      - name: LOKI_USER
+        valueFrom:
+          secretKeyRef:
+            name: grafana-cloud-logs
+            key: username
+      - name: LOKI_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: grafana-cloud-logs
+            key: password
     config:
       service: |
         [SERVICE]
@@ -42,10 +71,12 @@ spec:
             HTTP_Listen 0.0.0.0
             HTTP_Port {{ .Values.metricsPort }}
             Health_Check On
+      # fluent-bit 自身のログ（namespace fluent）は読まない。送信エラーのログがまた送られて増えるのを防ぐ
       inputs: |
         [INPUT]
             Name tail
             Path /var/log/containers/*.log
+            Exclude_Path /var/log/containers/*_fluent_*.log
             multiline.parser docker, cri
             Tag kube.*
             Mem_Buf_Limit 5MB
@@ -55,6 +86,7 @@ spec:
             Tag host.*
             Systemd_Filter _SYSTEMD_UNIT=kubelet.service
             Read_From_Tail On
+      # Pod のラベルとアノテーションはログ 1 行ごとに付くと量が増えるので付けない
       filters: |
         [FILTER]
             Name kubernetes
@@ -63,8 +95,43 @@ spec:
             Keep_Log Off
             K8S-Logging.Parser On
             K8S-Logging.Exclude On
+            Labels Off
+            Annotations Off
+        [FILTER]
+            Name record_modifier
+            Match host.*
+            Allowlist_key MESSAGE
+            Allowlist_key PRIORITY
+            Allowlist_key _HOSTNAME
+      # stdout への出力はやめる（捨てられていただけ）。
+      # Loki のラベルは少なめ: cluster / job / node / namespace / pod / container
       outputs: |
         [OUTPUT]
-            Name stdout
-            Match *
-
+            Name loki
+            Alias grafana-cloud-pods
+            Match kube.*
+            Host ${LOKI_HOST}
+            Port 443
+            Tls On
+            Tls.verify On
+            Http_User ${LOKI_USER}
+            Http_Passwd ${LOKI_PASSWORD}
+            Compress gzip
+            Labels cluster=home, job=pods, node=$kubernetes['host'], namespace=$kubernetes['namespace_name'], pod=$kubernetes['pod_name'], container=$kubernetes['container_name']
+            Remove_Keys $kubernetes['pod_id'], $kubernetes['docker_id'], $kubernetes['container_hash']
+            Line_Format json
+            Retry_Limit 5
+        [OUTPUT]
+            Name loki
+            Alias grafana-cloud-kubelet
+            Match host.*
+            Host ${LOKI_HOST}
+            Port 443
+            Tls On
+            Tls.verify On
+            Http_User ${LOKI_USER}
+            Http_Passwd ${LOKI_PASSWORD}
+            Compress gzip
+            Labels cluster=home, job=kubelet, node=$_HOSTNAME
+            Line_Format json
+            Retry_Limit 5
