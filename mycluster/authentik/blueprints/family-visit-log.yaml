@@ -19,6 +19,11 @@ entries:
     invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
     client_type: public
     client_id: family-visit-log-web
+    # blueprint で作ると既定は空（管理画面のフォームだけが既定でまとめて選ぶ）。空だと authorize が
+    # "Invalid grant_type for provider" で invalid_request を返すので、PKCE のコードフローとリフレッシュだけを許す
+    grant_types:
+    - authorization_code
+    - refresh_token
     sub_mode: user_uuid
     signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
     redirect_uris:
