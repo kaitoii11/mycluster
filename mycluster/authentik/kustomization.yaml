@@ -5,3 +5,11 @@ resources:
 - database.yaml
 - helm-release.yaml
 - ingress.yaml
+# Authentik の blueprint（helm-release.yaml の blueprints.configMaps で worker に読ませる）
+configMapGenerator:
+- name: authentik-blueprint-family-visit-log
+  namespace: authentik
+  files:
+  - blueprints/family-visit-log.yaml
+  options:
+    disableNameSuffixHash: true

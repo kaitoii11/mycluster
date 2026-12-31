@@ -7,6 +7,10 @@
 #     --from-literal=s3-access-key=<Garage のキー ID> \
 #     --from-literal=s3-secret-key=<Garage のシークレット>
 # Garage のキーは mycluster/garage/helm-release.yaml の手順で作る（バケット visit-photos に読み書き）。
+#
+# イメージ（GHCR）は private なので、pull 用の Secret も手で作る（GitHub の PAT (classic)、read:packages だけ）:
+#   kubectl -n family-visit-log create secret docker-registry ghcr-pull \
+#     --docker-server=ghcr.io --docker-username=<GitHub のユーザー名> --docker-password=<PAT>
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -24,6 +28,8 @@ spec:
       labels:
         app.kubernetes.io/name: visit-api
     spec:
+      imagePullSecrets:
+      - name: ghcr-pull
       securityContext:
         runAsNonRoot: true
         # node:22-slim の node ユーザー

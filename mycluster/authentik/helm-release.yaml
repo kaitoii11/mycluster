@@ -6,7 +6,10 @@
 #   kubectl create namespace authentik
 #   kubectl -n authentik create secret generic authentik-secret \
 #     --from-literal=secret-key="$(openssl rand -base64 60 | tr -d '\n')" \
-#     --from-literal=base-url=https://auth.<tailnet>.ts.net
+#     --from-literal=base-url=https://auth.<tailnet>.ts.net \
+#     --from-literal=tailnet=<tailnet>.ts.net
+# tailnet は blueprint（blueprints/）のリダイレクト URI に使う。後から足すときは:
+#   kubectl -n authentik patch secret authentik-secret --type merge -p '{"stringData":{"tailnet":"<tailnet>.ts.net"}}'
 # DB のパスワードは CNPG が作る Secret authentik-db-app から読む。
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -63,6 +66,10 @@ spec:
             key: password
     postgresql:
       enabled: false
+    # Git で管理する OIDC Provider / Application（kustomization.yaml の configMapGenerator）
+    blueprints:
+      configMaps:
+      - authentik-blueprint-family-visit-log
     server:
       resources:
         requests:
@@ -71,6 +78,14 @@ spec:
         limits:
           memory: 1Gi
     worker:
+      env:
+      # blueprint のリダイレクト URI に使う tailnet 名（Git には入れない）
+      - name: TAILNET
+        valueFrom:
+          secretKeyRef:
+            name: authentik-secret
+            key: tailnet
+            optional: true
       resources:
         requests:
           cpu: 100m
