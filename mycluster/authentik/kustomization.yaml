@@ -14,3 +14,13 @@ configMapGenerator:
   - blueprints/family-visit-log.yaml
   options:
     disableNameSuffixHash: true
+# Grafana の authentik ダッシュボード。goauthentik/authentik の website/static/monitoring/grafana-dashboard.json
+# （version/2026.11.0、チャートと同じ版）をそのまま置いている。Authentik を上げたら同じ場所から取り直す。
+# kube-prometheus-stack の Grafana サイドカーが grafana_dashboard: "1" のラベルで全 namespace から拾う。
+- name: authentik-dashboard
+  namespace: authentik
+  files:
+  - dashboards/authentik.json
+  options:
+    labels:
+      grafana_dashboard: "1"

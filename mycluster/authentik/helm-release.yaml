@@ -71,6 +71,12 @@ spec:
       configMaps:
       - authentik-blueprint-family-visit-log
     server:
+      # メトリクス（ポート 9300）を Service + ServiceMonitor で kube-prometheus-stack に集める。
+      # Grafana の authentik ダッシュボード（dashboards/authentik.json）用
+      metrics:
+        enabled: true
+        serviceMonitor:
+          enabled: true
       resources:
         requests:
           cpu: 100m
@@ -78,6 +84,11 @@ spec:
         limits:
           memory: 1Gi
     worker:
+      # worker のメトリクス（タスクの件数・失敗・所要時間など）も同じく集める
+      metrics:
+        enabled: true
+        serviceMonitor:
+          enabled: true
       env:
       # blueprint のリダイレクト URI に使う tailnet 名（Git には入れない）
       - name: TAILNET
