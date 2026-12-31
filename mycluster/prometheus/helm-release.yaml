@@ -138,6 +138,10 @@ spec:
           use_pkce: true
           login_attribute_path: preferred_username
           name_attribute_path: name
+          # Grafana はメールアドレスが必須。Authentik でメールが空のアカウント（家族のアカウントなど）は、
+          # userinfo の email が "" になり、Grafana が GitHub 式の <api_url>/emails を探しに行って 404 でログインに失敗する。
+          # 空のときはユーザー名から送れない仮のアドレス（.invalid）を作る。Grafana からメールは送っていない
+          email_attribute_path: "email || join('@', [preferred_username, 'home.invalid'])"
           role_attribute_path: "contains(groups[*], 'parents') && 'Admin' || 'Viewer'"
       sidecar:
         dashboards:
