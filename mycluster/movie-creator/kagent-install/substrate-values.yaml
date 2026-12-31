@@ -1,0 +1,6 @@
+# Substrate の Helm の値（kagent install が渡す）。kind の e2e で、kagent の atespace のエージェントが
+# kagent 名前空間の Secret（ModelConfig の API キー）を使えるようにするのに要った。
+credentialProvider:
+  namespacePolicies:
+    - atespace: kagent
+      allowedNamespaces: [kagent]
