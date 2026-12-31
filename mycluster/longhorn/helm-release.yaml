@@ -24,3 +24,14 @@ spec:
     service:
       ui:
         type: LoadBalancer
+    networkPolicies:
+      # Longhorn 1.12.1 以降、restrictInternalTraffic（既定 true）で longhorn-manager に NetworkPolicy が付き、
+      # Prometheus から 9500 の /metrics に届かない（TargetDown job=longhorn-backend）。
+      # 9500 は REST API も兼ねるので、prometheus-system の Prometheus の Pod だけを通す。
+      metricsScrapeSources:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: prometheus-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
