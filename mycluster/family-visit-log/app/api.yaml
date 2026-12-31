@@ -41,7 +41,7 @@ spec:
       - name: api
         # family-visit-log の .github/workflows/api-image.yml が main で出すタグ（main-<sha7>-<unix 秒>）。
         # いまは手で上げる（Flux の image automation はまだ入れていない）
-        image: ghcr.io/kaitoii11/family-visit-log-api:main-7dee452-1798693560
+        image: ghcr.io/kaitoii11/family-visit-log-api:main-04b7221-1798695958
         ports:
         - name: http
           containerPort: 3001
