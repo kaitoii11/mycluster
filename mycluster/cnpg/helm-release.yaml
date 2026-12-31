@@ -33,3 +33,6 @@ spec:
       # kube-prometheus-stack の Grafana サイドカーが全 namespace から拾う。チャートを上げるとダッシュボードも上がる。
       grafanaDashboard:
         create: true
+        # Grafana のフォルダ（../prometheus/kustomization.yaml の一覧）
+        annotations:
+          grafana_folder: Database
