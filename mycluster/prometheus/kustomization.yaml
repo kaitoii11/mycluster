@@ -4,6 +4,7 @@ resources:
   - namespace.yaml
   - helm-release.yaml
   - grafana-cloud-remote-write.yaml
+  - grafana-ingress.yaml
 # ダッシュボードの出どころ（2026-12-31 に揃えた。上げるときは同じ場所から取り直す）:
 #   cilium-*.json / hubble.json: cilium/cilium の install/kubernetes/cilium/files/*/dashboards（v1.20.6、クラスタの Cilium と同じ版）
 #   flux-*.json: fluxcd/flux2-monitoring-example の monitoring/configs/dashboards（7ab65dc）

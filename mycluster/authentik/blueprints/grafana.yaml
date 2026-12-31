@@ -1,0 +1,52 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+# Grafana（kube-prometheus-stack、../../prometheus）の OIDC Provider と Application。Authentik の worker が読む（helm-release.yaml の blueprints）。
+#
+# - Grafana はサーバー側でトークンを交換するので confidential client（Client ID は grafana）。PKCE も使う
+# - Client Secret は Git に入れず、worker の環境変数 GRAFANA_OAUTH_CLIENT_SECRET（Secret authentik-secret の grafana-client-secret）から入れる。
+#   Grafana 側にも同じ値を Secret prometheus-system/grafana-oauth の client-secret として置く（手順は helm-release.yaml の先頭）。
+#   環境変数が無いときは client_secret が空にならず、この blueprint の適用が失敗するだけ（!Env は既定値なしだと None を返す）
+# - ログインできるのはグループ family:ii（家族全員）。Grafana での権限は Grafana 側の role_attribute_path で決める
+#   （parents → Admin、それ以外 → Viewer。../../prometheus/helm-release.yaml）。groups は profile スコープに入る
+# - リダイレクト URI の tailnet 名は Git に入れず、worker の環境変数 TAILNET（Secret authentik-secret の tailnet）から作る
+version: 1
+metadata:
+  name: grafana
+entries:
+- model: authentik_providers_oauth2.oauth2provider
+  id: provider
+  identifiers:
+    name: grafana
+  attrs:
+    authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+    invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+    client_type: confidential
+    client_id: grafana
+    client_secret: !Env GRAFANA_OAUTH_CLIENT_SECRET
+    # blueprint で作ると既定は空なので明示する（family-visit-log.yaml と同じ）
+    grant_types:
+    - authorization_code
+    - refresh_token
+    signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+    redirect_uris:
+    - matching_mode: strict
+      url: !Format ["https://grafana.%s/login/generic_oauth", !Env [TAILNET, tailnet-not-set.invalid]]
+    property_mappings:
+    - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-openid]]
+    - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-email]]
+    - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-profile]]
+- model: authentik_core.application
+  id: application
+  identifiers:
+    slug: grafana
+  attrs:
+    name: Grafana
+    provider: !KeyOf provider
+    policy_engine_mode: any
+    # Authentik のアプリ一覧から開く URL
+    meta_launch_url: !Format ["https://grafana.%s/", !Env [TAILNET, tailnet-not-set.invalid]]
+- model: authentik_policies.policybinding
+  identifiers:
+    target: !KeyOf application
+    group: !Find [authentik_core.group, [name, "family:ii"]]
+  attrs:
+    order: 0

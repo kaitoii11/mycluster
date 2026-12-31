@@ -1,0 +1,18 @@
+---
+# Grafana を tailnet にも出す（https://grafana.<tailnet>.ts.net）。ここでは Authentik でログインする。
+# LAN の LoadBalancer（helm-release.yaml の grafana.service）は予備として残し、そちらは Grafana 自身の admin でログインする。
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: grafana
+  namespace: prometheus-system
+spec:
+  ingressClassName: tailscale
+  defaultBackend:
+    service:
+      name: prometheus-grafana
+      port:
+        number: 80
+  tls:
+  - hosts:
+    - grafana
