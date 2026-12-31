@@ -35,6 +35,11 @@ spec:
           # family-visit-log の apps/api は minio クライアントの既定リージョン（us-east-1）で署名する。
           # 設定でリージョンを変えられないので、Garage 側をそれに合わせる
           region: us-east-1
+    service:
+      admin:
+        # 管理 API（:3903）をクラスタ内に出す。バケットごとの使用量のエクスポーター
+        # （../configs/garage）が読む。管理 API はトークンが無いと何も返さない
+        enabled: true
     persistence:
       meta:
         storageClass: longhorn-2replicas
