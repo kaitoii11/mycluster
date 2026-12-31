@@ -88,9 +88,57 @@ spec:
                 text: '{{ range .Alerts }}{{ .Annotations.summary }}{{ if .Annotations.description }}{{ "\n" }}{{ .Annotations.description }}{{ end }}{{ "\n" }}{{ end }}'
         templates:
           - /etc/alertmanager/config/*.tmpl
+    # Grafana の入口は2つ（2026-12-31）:
+    #   - https://grafana.<tailnet>.ts.net（grafana-ingress.yaml、メイン）: Authentik でログインする（../authentik/blueprints/grafana.yaml）
+    #   - LAN の LoadBalancer（下の service、予備）: Grafana 自身の admin でログインする。Tailscale や Authentik が止まったとき用。
+    #     admin のパスワードはチャートが作る Secret prometheus-grafana の admin-password
+    #     LAN の IP で開いた画面の「Sign in with Authentik」は、戻り先が tailnet の URL なので使えない
+    # Authentik の groups で権限を分ける: parents → Admin、それ以外（family:ii の残り）→ Viewer。変えるときは role_attribute_path を直す
+    #
+    # 先に手で作る Secret（Git には入れない）。Client Secret は Authentik 側と同じ値にする:
+    #   S=$(openssl rand -hex 32)
+    #   kubectl -n authentik patch secret authentik-secret --type merge -p "{\"stringData\":{\"grafana-client-secret\":\"$S\"}}"
+    #   kubectl -n prometheus-system create secret generic grafana-oauth \
+    #     --from-literal=client-secret="$S" --from-literal=tailnet=<tailnet>.ts.net
+    #   unset S
+    # マージ後に Secret を作ったときは、authentik-worker と prometheus-grafana の Deployment を rollout restart する
     grafana:
       service:
         type: LoadBalancer
+      # grafana.ini の $__env{...} に入る値。tailnet 名と Client Secret は Secret grafana-oauth から入れる
+      envValueFrom:
+        TAILNET:
+          secretKeyRef:
+            name: grafana-oauth
+            key: tailnet
+            optional: true
+        GRAFANA_OAUTH_CLIENT_SECRET:
+          secretKeyRef:
+            name: grafana-oauth
+            key: client-secret
+            optional: true
+      grafana.ini:
+        server:
+          # OAuth の戻り先（redirect_uri）はこの URL から作られる。LAN の IP で開いてもふだんの画面はそのまま使える（enforce_domain は既定の false）
+          root_url: https://grafana.$__env{TAILNET}
+        auth:
+          # Grafana からログアウトしたら Authentik のセッションも終える
+          signout_redirect_url: https://auth.$__env{TAILNET}/application/o/grafana/end-session/
+        auth.generic_oauth:
+          enabled: true
+          name: Authentik
+          client_id: grafana
+          client_secret: $__env{GRAFANA_OAUTH_CLIENT_SECRET}
+          scopes: openid email profile
+          # Grafana のサーバーからも同じ名前で Authentik につなぐ（../platform の DNSConfig と CoreDNS の ts.net のスタブ、
+          # ../authentik/ingress.yaml のクラスタ内転送の注釈が前提。訪問アプリの API と同じ経路）
+          auth_url: https://auth.$__env{TAILNET}/application/o/authorize/
+          token_url: https://auth.$__env{TAILNET}/application/o/token/
+          api_url: https://auth.$__env{TAILNET}/application/o/userinfo/
+          use_pkce: true
+          login_attribute_path: preferred_username
+          name_attribute_path: name
+          role_attribute_path: "contains(groups[*], 'parents') && 'Admin' || 'Viewer'"
       sidecar:
         dashboards:
           searchNamespace: ALL
