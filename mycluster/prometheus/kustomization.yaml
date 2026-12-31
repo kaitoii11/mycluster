@@ -4,6 +4,12 @@ resources:
   - namespace.yaml
   - helm-release.yaml
   - grafana-cloud-remote-write.yaml
+# ダッシュボードの出どころ（2026-12-31 に揃えた。上げるときは同じ場所から取り直す）:
+#   cilium-*.json / hubble.json: cilium/cilium の install/kubernetes/cilium/files/*/dashboards（v1.20.6、クラスタの Cilium と同じ版）
+#   flux-*.json: fluxcd/flux2-monitoring-example の monitoring/configs/dashboards（7ab65dc）
+#   longhorn.json: grafana.com 13032。データソース変数 DS_PROMETHEUS だけ足した（Longhorn 1.13 のメトリクス名のままで動く）
+#   node-feature-discovery.json: kubernetes-sigs/node-feature-discovery の examples/grafana-dashboard.json（v0.15.0）
+#   CloudNativePG は ../cnpg の HelmRelease（monitoring.grafanaDashboard.create）がチャートから入れる
 configMapGenerator:
   - name: cilium-dashboards
     namespace: prometheus-system

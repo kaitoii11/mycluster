@@ -3,4 +3,5 @@ kind: Kustomization
 resources:
 - namespace.yaml
 - database.yaml
+- podmonitor.yaml
 - flux-app.yaml
