@@ -29,6 +29,13 @@ configMapGenerator:
     options:
       labels:
         grafana_dashboard: "1"
+  - name: garage-dashboards
+    namespace: prometheus-system
+    files:
+      - dashboards/garage-buckets.json
+    options:
+      labels:
+        grafana_dashboard: "1"
   - name: nfd-dashboards
     namespace: prometheus-system
     files:
