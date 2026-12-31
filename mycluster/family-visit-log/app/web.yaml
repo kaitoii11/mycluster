@@ -1,0 +1,104 @@
+---
+# apps/web（Vite + React の SPA を nginx-unprivileged で配信。非 root、8080）。
+# 接続先は起動時に環境変数から /config.js に書き出される（family-visit-log の apps/web/docker/40-write-config.sh）。
+# tailnet 名は Git に入れず、API と同じ手で作る Secret family-visit-log-api の tailnet から組み立てる。
+# イメージは private なので、API と同じ Secret ghcr-pull で取る（api.yaml の手順）。
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: visit-web
+  namespace: family-visit-log
+  labels:
+    app.kubernetes.io/name: visit-web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: visit-web
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: visit-web
+    spec:
+      imagePullSecrets:
+      - name: ghcr-pull
+      securityContext:
+        runAsNonRoot: true
+        # nginx-unprivileged の nginx ユーザー
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: web
+        # family-visit-log の .github/workflows/web-image.yml が main で出すタグ（main-<sha7>-<unix 秒>）。手で上げる
+        image: ghcr.io/kaitoii11/family-visit-log-web:main-d676516-1798467206
+        ports:
+        - name: http
+          containerPort: 8080
+        env:
+        - name: TAILNET
+          valueFrom:
+            secretKeyRef:
+              name: family-visit-log-api
+              key: tailnet
+        # Authentik の Provider family-visit-log（mycluster/authentik/blueprints/family-visit-log.yaml）
+        - name: OIDC_AUTHORITY
+          value: https://auth.$(TAILNET)/application/o/family-visit-log/
+        - name: OIDC_CLIENT_ID
+          value: family-visit-log-web
+        # blueprint のリダイレクト URI と完全一致させる
+        - name: OIDC_REDIRECT_URI
+          value: https://family-visit-log.$(TAILNET)/callback
+        - name: API_BASE_URL
+          value: https://family-visit-log-api.$(TAILNET)
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 20
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: visit-web
+  namespace: family-visit-log
+spec:
+  selector:
+    app.kubernetes.io/name: visit-web
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http
+---
+# https://family-visit-log.<tailnet>.ts.net（tailnet だけ。family-visit-log の ADR-0030）
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: visit-web
+  namespace: family-visit-log
+spec:
+  ingressClassName: tailscale
+  defaultBackend:
+    service:
+      name: visit-web
+      port:
+        number: 8080
+  tls:
+  - hosts:
+    - family-visit-log
