@@ -116,7 +116,7 @@ spec:
     targetPort: http
 ---
 # https://family-visit-log-api.<tailnet>.ts.net（tailnet だけ。family-visit-log の ADR-0030）。
-# Web（apps/web）の配信方法はまだ決まっていないので、ここでは API だけを出す。
+# Web（apps/web）は web.yaml。
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
