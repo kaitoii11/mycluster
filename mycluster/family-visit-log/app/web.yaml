@@ -32,7 +32,7 @@ spec:
       containers:
       - name: web
         # family-visit-log の .github/workflows/web-image.yml が main で出すタグ（main-<sha7>-<unix 秒>）。手で上げる
-        image: ghcr.io/kaitoii11/family-visit-log-web:main-d676516-1798467206
+        image: ghcr.io/kaitoii11/family-visit-log-web:main-7dee452-1798693552
         ports:
         - name: http
           containerPort: 8080
