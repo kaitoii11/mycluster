@@ -15,4 +15,7 @@ spec:
         name: node-feature-discovery
         namespace: flux-system
   values:
-    prometheus.enable: true
+    # nfd-master / nfd-worker のメトリクスを PodMonitor で集める（Grafana の Node Feature Discovery ダッシュボード用）。
+    # 以前は `prometheus.enable: true` とドット付きのキーで書いていて、チャートに効いていなかった。
+    prometheus:
+      enable: true

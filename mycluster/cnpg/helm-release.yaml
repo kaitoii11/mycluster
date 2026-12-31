@@ -25,3 +25,11 @@ spec:
     crds: CreateReplace
   targetNamespace: cnpg-system
   releaseName: cnpg
+  values:
+    monitoring:
+      # オペレーター自身のメトリクス（Grafana の CloudNativePG ダッシュボードの Operator 欄）
+      podMonitorEnabled: true
+      # チャートが持つ CloudNativePG 公式ダッシュボードを ConfigMap（grafana_dashboard: "1"）で入れる。
+      # kube-prometheus-stack の Grafana サイドカーが全 namespace から拾う。チャートを上げるとダッシュボードも上がる。
+      grafanaDashboard:
+        create: true

@@ -33,6 +33,24 @@ patches:
         namespace: prometheus-system
 - target:
     kind: HelmRelease
+    name: node-feature-discovery
+  patch: |-
+    - op: add
+      path: /spec/dependsOn
+      value:
+      - name: prometheus
+        namespace: prometheus-system
+- target:
+    kind: HelmRelease
+    name: cnpg
+  patch: |-
+    - op: add
+      path: /spec/dependsOn
+      value:
+      - name: prometheus
+        namespace: prometheus-system
+- target:
+    kind: HelmRelease
     name: metallb
   patch: |-
     - op: add

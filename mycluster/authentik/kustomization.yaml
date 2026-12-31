@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
 - namespace.yaml
 - database.yaml
+- podmonitor.yaml
 - helm-release.yaml
 - ingress.yaml
 # Authentik の blueprint（helm-release.yaml の blueprints.configMaps で worker に読ませる）
