@@ -33,6 +33,14 @@ entries:
     - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-openid]]
     - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-email]]
     - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-profile]]
+    # 更新トークンを出す。無いと Web がアクセストークンの1時間ごとにログインし直しになる（family-visit-log の ADR-0036）
+    - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-offline_access]]
+    # ログインし直すのを約1か月に1回にする（ADR-0036）。アクセストークンは API が止められないので1時間のまま。
+    # 更新トークンは30日で、使っても入れ替えない（threshold seconds=1。既定の seconds=0 は毎回入れ替え、
+    # 電波の悪い所で応答を受け取り損ねるとログインが切れる）
+    access_token_validity: hours=1
+    refresh_token_validity: days=30
+    refresh_token_threshold: seconds=1
 - model: authentik_core.application
   id: application
   identifiers:
