@@ -1,0 +1,20 @@
+---
+# kube-prometheus-stack は serviceMonitorSelectorNilUsesHelmValues: false なので、ラベル無しでも拾われる
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: garage-bucket-exporter
+  labels:
+    app.kubernetes.io/name: garage-bucket-exporter
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: garage-bucket-exporter
+  namespaceSelector:
+    matchNames:
+    - garage
+  endpoints:
+  - port: metrics
+    # 使用量はゆっくり変わるので 1 分ごとで十分
+    interval: 60s
+    scrapeTimeout: 20s

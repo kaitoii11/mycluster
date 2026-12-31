@@ -1,0 +1,22 @@
+---
+# Garage のバケットごとの使用量（容量・オブジェクト数）を Prometheus に出すエクスポーター。
+# Garage の /metrics にはバケット別の値が無いので、管理 API（v2）の ListBuckets / GetBucketInfo を読む。
+# 管理 API の Service（garage-admin）は ../../garage/helm-release.yaml の service.admin.enabled で出す。
+#
+# 手で作る Secret（Git には入れない）。読むだけの権限に絞った管理トークンを Garage で作って入れる:
+#   TOKEN=$(kubectl -n garage exec garage-0 -- /garage admin-token create -q \
+#     --scope ListBuckets,GetBucketInfo garage-bucket-exporter)
+#   kubectl -n garage create secret generic garage-bucket-exporter --from-literal=token="$TOKEN"
+#   unset TOKEN
+# Secret が無い間も Pod は起動し、garage_bucket_exporter_up が 0 になる（Secret を作れば再起動なしで読む）。
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: garage
+resources:
+- deployment.yaml
+- service.yaml
+- servicemonitor.yaml
+configMapGenerator:
+- name: garage-bucket-exporter
+  files:
+  - exporter.py
