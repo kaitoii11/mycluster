@@ -22,5 +22,8 @@ configMapGenerator:
   files:
   - dashboards/authentik.json
   options:
+    # Grafana のフォルダ（../prometheus/kustomization.yaml の一覧）
+    annotations:
+      grafana_folder: Apps
     labels:
       grafana_dashboard: "1"

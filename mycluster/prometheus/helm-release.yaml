@@ -94,6 +94,14 @@ spec:
       sidecar:
         dashboards:
           searchNamespace: ALL
+          # ダッシュボードの ConfigMap にアノテーション grafana_folder: "<フォルダ名>" を付けると、そのフォルダに入る。
+          # 付いていないものは General に入る。フォルダ分けの一覧は ./kustomization.yaml の先頭。
+          folderAnnotation: grafana_folder
+          provider:
+            foldersFromFilesStructure: true
+          # このチャート標準のダッシュボード（Kubernetes / Node Exporter / Prometheus / Alertmanager / etcd / CoreDNS など）
+          annotations:
+            grafana_folder: Kubernetes
     kube-state-metrics:
       # Flux のオブジェクトの Ready 状態を gotk_resource_info として出す
       # （Flux 2.1 以降、コントローラは gotk_reconcile_condition を出さない）。

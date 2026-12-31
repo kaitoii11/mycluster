@@ -10,6 +10,15 @@ resources:
 #   longhorn.json: grafana.com 13032。データソース変数 DS_PROMETHEUS だけ足した（Longhorn 1.13 のメトリクス名のままで動く）
 #   node-feature-discovery.json: kubernetes-sigs/node-feature-discovery の examples/grafana-dashboard.json（v0.15.0）
 #   CloudNativePG は ../cnpg の HelmRelease（monitoring.grafanaDashboard.create）がチャートから入れる
+#
+# Grafana のフォルダ（アノテーション grafana_folder。./helm-release.yaml の sidecar.dashboards.folderAnnotation）:
+#   Kubernetes: kube-prometheus-stack 標準（helm-release.yaml の sidecar.dashboards.annotations）、Node Feature Discovery
+#   Network:    Cilium Metrics / Cilium Operator / Hubble
+#   GitOps:     Flux Cluster Stats / Flux Control Plane
+#   Storage:    Longhorn / Garage バケット
+#   Database:   CloudNativePG（../cnpg）
+#   Logging:    Fluent Bit（../fluent）
+#   Apps:       authentik（../authentik）
 configMapGenerator:
   - name: cilium-dashboards
     namespace: prometheus-system
@@ -18,6 +27,8 @@ configMapGenerator:
       - dashboards/cilium-operator.json
       - dashboards/hubble.json
     options:
+      annotations:
+        grafana_folder: Network
       labels:
         grafana_dashboard: "1"
   - name: flux-dashboards
@@ -26,6 +37,8 @@ configMapGenerator:
       - dashboards/flux-cluster.json
       - dashboards/flux-control-plane.json
     options:
+      annotations:
+        grafana_folder: GitOps
       labels:
         grafana_dashboard: "1"
   - name: longhorn-dashboards
@@ -33,6 +46,8 @@ configMapGenerator:
     files:
       - dashboards/longhorn.json
     options:
+      annotations:
+        grafana_folder: Storage
       labels:
         grafana_dashboard: "1"
   - name: garage-dashboards
@@ -40,6 +55,8 @@ configMapGenerator:
     files:
       - dashboards/garage-buckets.json
     options:
+      annotations:
+        grafana_folder: Storage
       labels:
         grafana_dashboard: "1"
   - name: nfd-dashboards
@@ -47,6 +64,8 @@ configMapGenerator:
     files:
       - dashboards/node-feature-discovery.json
     options:
+      annotations:
+        grafana_folder: Kubernetes
       labels:
         grafana_dashboard: "1"
 
