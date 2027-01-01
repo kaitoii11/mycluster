@@ -6,3 +6,4 @@ resources:
 - podmonitor.yaml
 - deploy-alert.yaml
 - flux-app.yaml
+- image-automation.yaml
