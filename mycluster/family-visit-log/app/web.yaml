@@ -12,6 +12,12 @@ metadata:
     app.kubernetes.io/name: visit-web
 spec:
   replicas: 1
+  # 新しい Pod が Ready になるまで、古い Pod を止めない（起動に失敗しても古いものが残る）
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
   selector:
     matchLabels:
       app.kubernetes.io/name: visit-web
@@ -31,8 +37,8 @@ spec:
           type: RuntimeDefault
       containers:
       - name: web
-        # family-visit-log の .github/workflows/web-image.yml が main で出すタグ（main-<sha7>-<unix 秒>）。手で上げる
-        image: ghcr.io/kaitoii11/family-visit-log-web:main-29157f8-1798704067
+        # タグは kustomization.yaml で決める
+        image: ghcr.io/kaitoii11/family-visit-log-web
         ports:
         - name: http
           containerPort: 8080

@@ -1,5 +1,26 @@
 ---
-# API（app/）。visit-db のスキーマ、Authentik の Provider、Secret（family-visit-log-api・visit-db-api・ghcr-pull）が
+# DB の変更（migrate/）→ API と Web（app/）の順に適用する（family-visit-log の ADR-0037）。
+# migrate の Job が失敗すると app には進まず、動いている API と Web がそのまま残る。
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: family-visit-log-migrate
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 2m
+  # Job の activeDeadlineSeconds（10分）より長く待つ
+  timeout: 12m
+  path: ./mycluster/family-visit-log/migrate
+  prune: true
+  wait: true
+  # Job の spec は不変。イメージのタグが変わったら作り直して流す
+  force: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+---
+# API と Web（app/）。visit-db のスキーマ、Authentik の Provider、Secret（family-visit-log-api・visit-db-api・ghcr-pull）が
 # 揃ってから動かす。止めたいときは spec.suspend: true にする。
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -7,6 +28,8 @@ metadata:
   name: family-visit-log-app
   namespace: flux-system
 spec:
+  dependsOn:
+  - name: family-visit-log-migrate
   interval: 10m
   retryInterval: 2m
   timeout: 5m
