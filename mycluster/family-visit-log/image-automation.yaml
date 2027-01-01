@@ -1,0 +1,59 @@
+---
+# 新しいイメージのタグを Git に書き込む（family-visit-log の ADR-0029・ADR-0037）。
+# family-visit-log の main にマージ → GitHub Actions がイメージを3つ（migrate・web・api）同じタグで push
+# → ここが migrate/ と app/ の kustomization.yaml の newTag をまとめて書き換えて main に push → flux-app.yaml の順に反映。
+# api は3つの最後に push されるので、api のタグだけを見ていれば残りの2つも必ずある。
+#
+# 止めたいとき（手で前のタグに戻すときも、先に止める）: ImageUpdateAutomation の spec.suspend: true
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: visit-api
+  namespace: family-visit-log
+spec:
+  image: ghcr.io/kaitoii11/family-visit-log-api
+  interval: 5m
+  secretRef:
+    name: ghcr-pull
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: visit-app
+  namespace: family-visit-log
+spec:
+  imageRepositoryRef:
+    name: visit-api
+  filterTags:
+    # main-<sha7>-<unix 秒>。末尾の秒が一番大きいものを選ぶ
+    pattern: '^main-[0-9a-f]{7}-(?P<ts>[0-9]+)$'
+    extract: '$ts'
+  policy:
+    numerical:
+      order: asc
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageUpdateAutomation
+metadata:
+  name: family-visit-log
+  namespace: family-visit-log
+spec:
+  interval: 5m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  git:
+    checkout:
+      ref:
+        branch: main
+    commit:
+      author:
+        name: fluxcdbot
+        email: fluxcdbot@users.noreply.github.com
+      messageTemplate: 'chore(family-visit-log): イメージを更新'
+    push:
+      branch: main
+  update:
+    path: ./mycluster/family-visit-log
+    strategy: Setters
