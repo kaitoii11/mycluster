@@ -1,0 +1,26 @@
+---
+# 更新が反映できていないことを知らせる（DB の変更の失敗・API が起動しない・イメージが取れない）。
+# このとき古い API は動き続けるので、画面を見ても気づけない。
+# Slack に届けるには prometheus/helm-release.yaml の routes に namespace = "family-visit-log" が要る（まだ無い）
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: visit-deploy
+  namespace: family-visit-log
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+  - name: family-visit-log-deploy
+    rules:
+    - alert: VisitDeployFailed
+      # ready は False と Unknown（再試行中）を行き来するので、名前だけでまとめて数える
+      expr: |
+        max by (name) (gotk_resource_info{customresource_kind="Kustomization", name=~"family-visit-log-(migrate|app)", ready!="True"}) > 0
+      for: 20m
+      labels:
+        severity: critical
+        namespace: family-visit-log
+      annotations:
+        summary: 訪問アプリの更新が反映できていません（古い版が動き続けています）
+        description: Flux の Kustomization {{ $labels.name }} が 20 分 Ready になっていません（family-visit-log の docs/runbook.md §3「反映されないとき」）。

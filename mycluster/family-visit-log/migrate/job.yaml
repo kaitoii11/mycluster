@@ -1,0 +1,104 @@
+---
+# API を入れ替える前に、DB の変更（family-visit-log の db/migrations）を流す（family-visit-log の ADR-0037）。
+#   1. dump    まだ流していない変更があるときだけ、流す前の DB を pg_dump で取る
+#   2. upload  それを Garage のバケット visit-db-dumps に置く（毎日の visit-db-dump と同じ場所・同じ形）
+#   3. migrate 変更を流す
+# どこかで失敗すると Job が失敗し、Flux の family-visit-log-migrate が Ready にならないので、
+# dependsOn している family-visit-log-app（API と Web）は入れ替わらず、古いものが動き続ける。
+#
+# - Job の spec は不変なので、イメージのタグが変わると Flux が作り直す（flux-app.yaml の force: true）
+# - ttlSecondsAfterFinished は付けない（消えると Flux が作り直し、毎回流れる）
+# - DB の owner（app）の Secret visit-db-app を使うのはこの Job だけ。API には渡さない
+# - upload は Secret visit-db-dump-s3 が無いと起動できない（流す変更が無いときも）。先に手で作る
+# - 失敗したあと同じイメージで流し直す: kubectl -n family-visit-log delete job visit-db-migrate
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: visit-db-migrate
+  namespace: family-visit-log
+  labels:
+    app.kubernetes.io/name: visit-db-migrate
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: visit-db-migrate
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      imagePullSecrets:
+      - name: ghcr-pull
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+      - name: work
+        emptyDir:
+          sizeLimit: 2Gi
+      initContainers:
+      - name: dump
+        image: ghcr.io/kaitoii11/family-visit-log-migrate
+        command: ["/app/scripts/db-predeploy-dump.sh", "/work"]
+        env: &db
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: visit-db-app
+              key: uri
+        - name: HOME
+          value: /work
+        volumeMounts: &work
+        - name: work
+          mountPath: /work
+        securityContext: &container
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        resources: &resources
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            memory: 256Mi
+      - name: upload
+        image: rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
+        command: ["/bin/sh", "-c"]
+        args:
+        - |
+          set -eu
+          if ! ls /work/visit-*.dump >/dev/null 2>&1; then echo "nothing to upload"; exit 0; fi
+          rclone copy /work garage:visit-db-dumps --include 'visit-*' --s3-no-check-bucket
+          # 置けたことを、読み直して確かめてから先へ進む
+          rclone check /work garage:visit-db-dumps --include 'visit-*' --one-way --s3-no-check-bucket
+          echo "uploaded: $(ls /work | grep '\.dump$')"
+        env:
+        - {name: HOME, value: /work}
+        - {name: RCLONE_CACHE_DIR, value: /work/.cache}
+        - {name: RCLONE_CONFIG_GARAGE_TYPE, value: s3}
+        - {name: RCLONE_CONFIG_GARAGE_PROVIDER, value: Other}
+        - {name: RCLONE_CONFIG_GARAGE_ENDPOINT, value: "http://garage.garage.svc:3900"}
+        - {name: RCLONE_CONFIG_GARAGE_REGION, value: us-east-1}
+        - {name: RCLONE_CONFIG_GARAGE_FORCE_PATH_STYLE, value: "true"}
+        - name: RCLONE_CONFIG_GARAGE_ACCESS_KEY_ID
+          valueFrom: {secretKeyRef: {name: visit-db-dump-s3, key: access-key-id}}
+        - name: RCLONE_CONFIG_GARAGE_SECRET_ACCESS_KEY
+          valueFrom: {secretKeyRef: {name: visit-db-dump-s3, key: secret-access-key}}
+        volumeMounts: *work
+        securityContext: *container
+        resources: *resources
+      containers:
+      - name: migrate
+        image: ghcr.io/kaitoii11/family-visit-log-migrate
+        command: ["/app/scripts/db-migrate.sh"]
+        env: *db
+        volumeMounts: *work
+        securityContext: *container
+        resources: *resources
