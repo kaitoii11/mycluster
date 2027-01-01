@@ -5,8 +5,8 @@ resources:
 - web.yaml
 images:
 # family-visit-log の .github/workflows/app-images.yml が main で出すタグ（main-<sha7>-<unix 秒>）。
-# migrate/kustomization.yaml と同じタグにする（タグの自動更新を入れるまでは、先に migrate のタグを上げて成功を見る）
+# migrate/kustomization.yaml と同じタグにし、3つを1つのコミットで上げる（migrate の Job が成功してから app が入れ替わる）
 - name: ghcr.io/kaitoii11/family-visit-log-api
-  newTag: main-29157f8-1798704062
+  newTag: main-8da9e04-1798810529
 - name: ghcr.io/kaitoii11/family-visit-log-web
-  newTag: main-29157f8-1798704067
+  newTag: main-8da9e04-1798810529
