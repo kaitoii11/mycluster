@@ -7,6 +7,6 @@ images:
 # family-visit-log の .github/workflows/app-images.yml が main で出すタグ（main-<sha7>-<unix 秒>）。
 # migrate/kustomization.yaml と同じタグにする（image-automation.yaml がまとめて書き換える）
 - name: ghcr.io/kaitoii11/family-visit-log-api
-  newTag: main-78c62be-1798861043 # {"$imagepolicy": "family-visit-log:visit-app:tag"}
+  newTag: main-452008a-1798862031 # {"$imagepolicy": "family-visit-log:visit-app:tag"}
 - name: ghcr.io/kaitoii11/family-visit-log-web
-  newTag: main-78c62be-1798861043 # {"$imagepolicy": "family-visit-log:visit-app:tag"}
+  newTag: main-452008a-1798862031 # {"$imagepolicy": "family-visit-log:visit-app:tag"}
